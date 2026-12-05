@@ -1,4 +1,5 @@
 #include "MemoryBuffer.h"
+#include "Saturate.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -116,9 +117,9 @@ PRJM_EVAL_F* prjm_eval_memory_copy(projectm_eval_mem_buffer buffer,
                                    PRJM_EVAL_F* len)
 {
     // Add 0.0001 to avoid using the wrong index due to tiny float rounding errors.
-    int32_t offset_dest = (int32_t) (*dest + 0.0001);
-    int32_t offset_src = (int32_t) (*src + 0.0001);
-    int32_t count = (int32_t) (*len + 0.0001);
+    int64_t offset_dest = prjm_eval_saturate_int32(*dest + 0.0001);
+    int64_t offset_src = prjm_eval_saturate_int32(*src + 0.0001);
+    int64_t count = prjm_eval_saturate_int32(*len + 0.0001);
 
     // Trim to front if an offset is less than zero.
     if (offset_src < 0)
@@ -139,10 +140,10 @@ PRJM_EVAL_F* prjm_eval_memory_copy(projectm_eval_mem_buffer buffer,
 
     while (count > 0)
     {
-        int32_t copy_length = count;
+        int64_t copy_length = count;
 
-        int32_t max_dst_len = PRJM_EVAL_MEM_ITEMSPERBLOCK - (offset_dest & (PRJM_EVAL_MEM_ITEMSPERBLOCK - 1));
-        int32_t max_src_len = PRJM_EVAL_MEM_ITEMSPERBLOCK - (offset_src & (PRJM_EVAL_MEM_ITEMSPERBLOCK - 1));
+        int64_t max_dst_len = PRJM_EVAL_MEM_ITEMSPERBLOCK - (offset_dest & (PRJM_EVAL_MEM_ITEMSPERBLOCK - 1));
+        int64_t max_src_len = PRJM_EVAL_MEM_ITEMSPERBLOCK - (offset_src & (PRJM_EVAL_MEM_ITEMSPERBLOCK - 1));
 
         if (offset_dest >= PRJM_EVAL_MEM_BLOCKS * PRJM_EVAL_MEM_ITEMSPERBLOCK ||
             offset_src >= PRJM_EVAL_MEM_BLOCKS * PRJM_EVAL_MEM_ITEMSPERBLOCK)
@@ -164,8 +165,8 @@ PRJM_EVAL_F* prjm_eval_memory_copy(projectm_eval_mem_buffer buffer,
             break;
         }
 
-        src_pointer = prjm_eval_memory_allocate(buffer, offset_src);
-        dst_pointer = prjm_eval_memory_allocate(buffer, offset_dest);
+        src_pointer = prjm_eval_memory_allocate(buffer, (int32_t) offset_src);
+        dst_pointer = prjm_eval_memory_allocate(buffer, (int32_t) offset_dest);
         if (!src_pointer || !dst_pointer)
         {
             break;
@@ -186,8 +187,8 @@ PRJM_EVAL_F* prjm_eval_memory_set(projectm_eval_mem_buffer buffer,
                                   PRJM_EVAL_F* len)
 {
     // Add 0.0001 to avoid using the wrong index due to tiny float rounding errors.
-    int32_t offset_dest = (int32_t) (*dest + 0.0001);
-    int32_t count = (int32_t) (*len + 0.0001);
+    int64_t offset_dest = prjm_eval_saturate_int32(*dest + 0.0001);
+    int64_t count = prjm_eval_saturate_int32(*len + 0.0001);
 
     // Trim to front
     if (offset_dest < 0)
@@ -214,13 +215,13 @@ PRJM_EVAL_F* prjm_eval_memory_set(projectm_eval_mem_buffer buffer,
     PRJM_EVAL_F val = *value;
     while(count > 0)
     {
-        PRJM_EVAL_F* block_pointer = prjm_eval_memory_allocate(buffer, offset_dest);
+        PRJM_EVAL_F* block_pointer = prjm_eval_memory_allocate(buffer, (int32_t) offset_dest);
         if (!block_pointer)
         {
             break;
         }
 
-        int32_t block_count = PRJM_EVAL_MEM_ITEMSPERBLOCK - (offset_dest & (PRJM_EVAL_MEM_ITEMSPERBLOCK - 1));
+        int64_t block_count = PRJM_EVAL_MEM_ITEMSPERBLOCK - (offset_dest & (PRJM_EVAL_MEM_ITEMSPERBLOCK - 1));
         if (block_count > count)
         {
             block_count = count;

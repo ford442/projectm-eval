@@ -3,10 +3,13 @@
 #include "CompilerTypes.h"
 #include "Compiler.h"
 
+/* name is the FUNC token's malloc()ed string; the grammar action frees it after this macro on
+ * success, but YYERROR skips that and Bison runs no %destructor on the rule's own RHS, so it is
+ * freed here before YYERROR. The argument list is freed by create_function() on error. */
 #define PRJM_EVAL_FUNC(ret, name, args) {\
         char* errval = NULL; \
         ret = prjm_eval_compiler_create_function(cctx, name, args, &errval); \
-        if(errval) { yyerror(&yyloc, cctx, scanner, errval); free(errval); YYERROR; }\
+        if(errval) { yyerror(&yyloc, cctx, scanner, errval); free(errval); free(name); YYERROR; }\
     }
 
 #define PRJM_EVAL_FUNC1(ret, name, arg1) {\

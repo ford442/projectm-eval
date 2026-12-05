@@ -124,10 +124,13 @@ prjm_eval_compiler_node_t* prjm_eval_compiler_create_function(prjm_eval_compiler
                                                              prjm_eval_compiler_arg_list_t* arglist,
                                                              char** error)
 {
+    /* On error, this function owns the argument list: the grammar action YYERRORs right after,
+     * and Bison runs no %destructor on the RHS symbols of the rule that raised the error. */
     prjm_eval_function_def_t* func = prjm_eval_compiler_get_function(cctx, name);
     if (!func)
     {
         PRJM_EVAL_FORMAT_ERROR(*error, "Unknown function \"%s\".", name)
+        prjm_eval_compiler_destroy_arglist(arglist);
         return NULL;
     }
 
@@ -135,6 +138,7 @@ prjm_eval_compiler_node_t* prjm_eval_compiler_create_function(prjm_eval_compiler
     {
         PRJM_EVAL_FORMAT_ERROR(*error, "Invalid argument count for function \"%s\": Expected %d, but %d given.",
                               name, func->arg_count, arglist->count)
+        prjm_eval_compiler_destroy_arglist(arglist);
         return NULL;
     }
 

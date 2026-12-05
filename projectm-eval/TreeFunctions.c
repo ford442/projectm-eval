@@ -5,16 +5,12 @@
 #include "TreeFunctions.h"
 
 #include "MemoryBuffer.h"
+#include "Saturate.h"
 
 #include <math.h>
 #include <assert.h>
 #include <stdint.h>
 
-#if PRJM_F_SIZE == 4
-typedef int32_t PRJM_EVAL_I;
-#else
-typedef int64_t PRJM_EVAL_I;
-#endif
 /**
  * @brief projectM-EvalLib intrinsic Function table.
  * Contains all predefined functions and information about their invocation. Most functions beginning
@@ -270,7 +266,7 @@ prjm_eval_function_decl(execute_loop)
     PRJM_EVAL_F* value_ptr = &ctx->value;
     invoke_arg(0, &value_ptr);
 
-    PRJM_EVAL_I loop_count_int = (PRJM_EVAL_I) (*value_ptr);
+    PRJM_EVAL_I loop_count_int = prjm_eval_saturate_int(*value_ptr);
     /* Limit execution count */
     if (loop_count_int > MAX_LOOP_COUNT)
     {
@@ -366,7 +362,7 @@ prjm_eval_function_decl(mem)
     invoke_arg(0, &index_ptr);
 
     // Add 0.0001 to avoid using the wrong index due to tiny float rounding errors.
-    PRJM_EVAL_F* mem_addr = prjm_eval_memory_allocate(ctx->memory_buffer, (int32_t) (*index_ptr + 0.0001));
+    PRJM_EVAL_F* mem_addr = prjm_eval_memory_allocate(ctx->memory_buffer, prjm_eval_saturate_int32(*index_ptr + 0.0001));
     if (mem_addr)
     {
         assign_ret_ref(mem_addr);
@@ -384,7 +380,7 @@ prjm_eval_function_decl(freembuf)
     invoke_arg(0, ret_val);
 
     // Add 0.0001 to avoid using the wrong index due to tiny float rounding errors.
-    prjm_eval_memory_free_block(ctx->memory_buffer, (int32_t) (**ret_val + 0.0001));
+    prjm_eval_memory_free_block(ctx->memory_buffer, prjm_eval_saturate_int32(**ret_val + 0.0001));
 }
 
 prjm_eval_function_decl(memcpy)
@@ -606,13 +602,14 @@ prjm_eval_function_decl(mod)
     invoke_arg(0, &val1_ptr);
     invoke_arg(1, &val2_ptr);
 
-    PRJM_EVAL_I divisor = (PRJM_EVAL_I) *val2_ptr;
-    if (divisor == 0)
+    PRJM_EVAL_I divisor = prjm_eval_saturate_int(*val2_ptr);
+    /* x % -1 is 0 for every x, and computing PRJM_EVAL_I_MIN % -1 overflows (x86 traps). */
+    if (divisor == 0 || divisor == -1)
     {
         assign_ret_val(0.0);
         return;
     }
-    assign_ret_val((PRJM_EVAL_F) ((PRJM_EVAL_I) *val1_ptr % divisor));
+    assign_ret_val((PRJM_EVAL_F) (prjm_eval_saturate_int(*val1_ptr) % divisor));
 }
 
 prjm_eval_function_decl(boolean_and_op)
@@ -781,7 +778,7 @@ prjm_eval_function_decl(bitwise_or_op)
     invoke_arg(0, ret_val);
     invoke_arg(1, &val2_ptr);
 
-    assign_ret_val((PRJM_EVAL_F) ((PRJM_EVAL_I)(**ret_val) | (PRJM_EVAL_I)(*val2_ptr)));
+    assign_ret_val((PRJM_EVAL_F) (prjm_eval_saturate_int(**ret_val) | prjm_eval_saturate_int(*val2_ptr)));
 }
 
 prjm_eval_function_decl(bitwise_or)
@@ -796,7 +793,7 @@ prjm_eval_function_decl(bitwise_or)
     invoke_arg(0, &val1_ptr);
     invoke_arg(1, &val2_ptr);
 
-    assign_ret_val((PRJM_EVAL_F) ((PRJM_EVAL_I)(*val1_ptr) | (PRJM_EVAL_I)(*val2_ptr)));
+    assign_ret_val((PRJM_EVAL_F) (prjm_eval_saturate_int(*val1_ptr) | prjm_eval_saturate_int(*val2_ptr)));
 }
 
 prjm_eval_function_decl(bitwise_and_op)
@@ -809,7 +806,7 @@ prjm_eval_function_decl(bitwise_and_op)
     invoke_arg(0, ret_val);
     invoke_arg(1, &val2_ptr);
 
-    assign_ret_val((PRJM_EVAL_F) ((PRJM_EVAL_I)(**ret_val) & (PRJM_EVAL_I)(*val2_ptr)));
+    assign_ret_val((PRJM_EVAL_F) (prjm_eval_saturate_int(**ret_val) & prjm_eval_saturate_int(*val2_ptr)));
 }
 
 prjm_eval_function_decl(bitwise_and)
@@ -824,7 +821,7 @@ prjm_eval_function_decl(bitwise_and)
     invoke_arg(0, &val1_ptr);
     invoke_arg(1, &val2_ptr);
 
-    assign_ret_val((PRJM_EVAL_F) ((PRJM_EVAL_I)(*val1_ptr) & (PRJM_EVAL_I)(*val2_ptr)));
+    assign_ret_val((PRJM_EVAL_F) (prjm_eval_saturate_int(*val1_ptr) & prjm_eval_saturate_int(*val2_ptr)));
 }
 
 prjm_eval_function_decl(mod_op)
@@ -837,13 +834,14 @@ prjm_eval_function_decl(mod_op)
     invoke_arg(0, ret_val);
     invoke_arg(1, &val2_ptr);
 
-    PRJM_EVAL_I divisor = (PRJM_EVAL_I) *val2_ptr;
-    if (divisor == 0)
+    PRJM_EVAL_I divisor = prjm_eval_saturate_int(*val2_ptr);
+    /* x % -1 is 0 for every x, and computing PRJM_EVAL_I_MIN % -1 overflows (x86 traps). */
+    if (divisor == 0 || divisor == -1)
     {
         assign_ret_val(0.0);
         return;
     }
-    assign_ret_val((PRJM_EVAL_F) ((PRJM_EVAL_I)(**ret_val) % divisor));
+    assign_ret_val((PRJM_EVAL_F) (prjm_eval_saturate_int(**ret_val) % divisor));
 }
 
 prjm_eval_function_decl(pow_op)

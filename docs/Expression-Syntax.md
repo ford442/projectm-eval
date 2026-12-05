@@ -219,7 +219,8 @@ These operators carry out basic mathematical operations.
 - `*`: Multiplies both operands.
 - `/`: Divides the left operand by the right. If the divisor is zero, the result of the operation is `0` instead
   of `Inf`.
-- `%`: Converts the operands to integers and returns the remainder of the left by the right operand.
+- `%`: Converts the operands to integers and returns the remainder of the left by the right operand. A divisor of `0`
+  (or `-1`) returns `0`. See "Conversion to integer" below for out-of-range operands.
 - `^`: Calculates the left operand to the power of the right operand.
 
 ### Equality Operators
@@ -239,6 +240,22 @@ The following operators allow to carry out bitwise operations on integer represe
 
 - `&`: Converts both arguments to integers and calculates the bitwise AND between the resulting operands.
 - `|`: Converts both arguments to integers and calculates the bitwise OR between the resulting operands.
+
+### Conversion to integer
+
+Wherever a value is converted to an integer (the `%`, `&` and `|` operators and their assignment forms, the `loop()`
+count, `megabuf()`/`gmegabuf()`/`[]` indices and the `memcpy()`, `memset()` and `freembuf()` arguments), the
+conversion is defined for every value, the same way on every platform (it is WebAssembly's saturating truncation):
+
+- The value is truncated toward zero.
+- A value above the largest integer becomes the largest integer, a value below the smallest becomes the smallest
+  (`inf` and huge constants included).
+- `NaN` becomes `0`.
+
+The integer type is 64-bit for `%`, `&`, `|` and `loop()` (32-bit when built with 4-byte floats), and 32-bit for
+memory indices and counts. So `5 % 1e308` is `5`, `1e308 | 0` is `9223372036854775807` (as a double, `2^63`), and
+`megabuf(1e308)` addresses nothing (reads `0`). Before this was defined, such values were undefined behavior in C:
+x86 produced the smallest integer and WebAssembly saturated, so native and browser builds could disagree.
 
 ### Boolean Operators
 
