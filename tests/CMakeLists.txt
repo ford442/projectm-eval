@@ -11,6 +11,7 @@ add_executable(projectM_EvalLib_Test
         SyntaxTest.cpp
         SyntaxTest.hpp
         TreeFunctionsTest.cpp
+        WorkBudgetTest.cpp
         )
 
 target_link_libraries(projectM_EvalLib_Test

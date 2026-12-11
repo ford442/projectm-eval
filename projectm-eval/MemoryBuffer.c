@@ -1,5 +1,6 @@
 #include "MemoryBuffer.h"
 #include "Saturate.h"
+#include "WorkBudget.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -138,6 +139,13 @@ PRJM_EVAL_F* prjm_eval_memory_copy(projectm_eval_mem_buffer buffer,
     PRJM_EVAL_F* src_pointer;
     PRJM_EVAL_F* dst_pointer;
 
+    /* At most what the offsets leave inside megabuf, and at most what the work budget has left. */
+    if (count > PRJM_EVAL_MEM_BLOCKS * PRJM_EVAL_MEM_ITEMSPERBLOCK)
+    {
+        count = PRJM_EVAL_MEM_BLOCKS * PRJM_EVAL_MEM_ITEMSPERBLOCK;
+    }
+    count = prjm_eval_work_take(count);
+
     while (count > 0)
     {
         int64_t copy_length = count;
@@ -207,6 +215,13 @@ PRJM_EVAL_F* prjm_eval_memory_set(projectm_eval_mem_buffer buffer,
         count = PRJM_EVAL_MEM_BLOCKS * PRJM_EVAL_MEM_ITEMSPERBLOCK - offset_dest;
     }
 
+    if (count < 1)
+    {
+        return dest;
+    }
+
+    /* Work budget (WorkBudget.h): a memset in a loop cannot rewrite megabuf a million times. */
+    count = prjm_eval_work_take(count);
     if (count < 1)
     {
         return dest;

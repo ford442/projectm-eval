@@ -5,6 +5,7 @@
 #include "projectm-eval/CompileContext.h"
 #include "projectm-eval/TreeFunctions.h"
 #include "projectm-eval/TreeVariables.h"
+#include "projectm-eval/WorkBudget.h"
 
 projectm_eval_mem_buffer projectm_eval_memory_buffer_create()
 {
@@ -79,6 +80,7 @@ PRJM_EVAL_F projectm_eval_code_execute(struct projectm_eval_code* code_handle)
         return 0.0;
     }
 
+    prjm_eval_work_reset();
     eval_program->program->func(eval_program->program, &result_ptr);
 
     return *result_ptr;

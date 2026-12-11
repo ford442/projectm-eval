@@ -59,6 +59,7 @@ add_library(projectM_eval STATIC
             MemoryBuffer.c
             MemoryBuffer.h
             Saturate.h
+            WorkBudget.h
             Scanner.l
             TreeFunctions.c
             TreeFunctions.h

@@ -5,6 +5,7 @@
 #include "ExpressionTree.h"
 #include "MemoryBuffer.h"
 #include "TreeFunctions.h"
+#include "WorkBudget.h"
 
 #include <assert.h>
 #include <stdlib.h>
@@ -88,6 +89,10 @@ void prjm_eval_destroy_compile_context(prjm_eval_compiler_context_t* cctx)
 prjm_eval_program_t* prjm_eval_compile_code(prjm_eval_compiler_context_t* cctx, const char* code)
 {
     yyscan_t scanner;
+
+    /* The parser folds constant expressions by running them: start from a full work budget
+     * (WorkBudget.h), not whatever the last execution left. */
+    prjm_eval_work_reset();
 
     prjm_eval_lex_init(&scanner);
     YY_BUFFER_STATE bufferState = prjm_eval__scan_string(code, scanner);
