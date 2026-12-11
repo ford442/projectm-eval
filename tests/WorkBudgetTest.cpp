@@ -83,6 +83,15 @@ TEST_F(WorkBudgetTest, ALoopAroundAMemcpyIsBounded)
     EXPECT_LT(std::chrono::duration_cast<std::chrono::seconds>(elapsed).count(), 20);
 }
 
+TEST_F(WorkBudgetTest, ACopyThatWritesNothingCostsNothing)
+{
+    // Destination at the end of megabuf: nothing fits, so nothing is charged. Five of these would
+    // exhaust the budget if the requested count were charged; the memset after them must still run.
+    Run("memcpy(8388608, 0, 8388608); memcpy(8388608, 0, 8388608); memcpy(8388608, 0, 8388608);"
+        "memcpy(8388608, 0, 8388608); memcpy(8388608, 0, 8388608); memset(0, 7, 1); r = megabuf(0);");
+    EXPECT_EQ(*m_r, 7.0);
+}
+
 TEST_F(WorkBudgetTest, OrdinaryLoopsAreNotCut)
 {
     Run("r = 0; loop(1048576, r = r + 1);");

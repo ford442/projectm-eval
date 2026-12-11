@@ -140,11 +140,19 @@ PRJM_EVAL_F* prjm_eval_memory_copy(projectm_eval_mem_buffer buffer,
     PRJM_EVAL_F* dst_pointer;
 
     /* At most what the offsets leave inside megabuf, and at most what the work budget has left. */
-    if (count > PRJM_EVAL_MEM_BLOCKS * PRJM_EVAL_MEM_ITEMSPERBLOCK)
     {
-        count = PRJM_EVAL_MEM_BLOCKS * PRJM_EVAL_MEM_ITEMSPERBLOCK;
+        const int64_t megabuf_size = PRJM_EVAL_MEM_BLOCKS * PRJM_EVAL_MEM_ITEMSPERBLOCK;
+        const int64_t furthest = offset_dest > offset_src ? offset_dest : offset_src;
+        /* Only entries that fit behind both offsets can be written, so only those are charged. */
+        if (count > megabuf_size - furthest)
+        {
+            count = megabuf_size - furthest;
+        }
+        if (count > 0)
+        {
+            count = prjm_eval_work_take(count);
+        }
     }
-    count = prjm_eval_work_take(count);
 
     while (count > 0)
     {
