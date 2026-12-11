@@ -6,6 +6,7 @@
 
 #include "MemoryBuffer.h"
 #include "Saturate.h"
+#include "WorkBudget.h"
 
 #include <math.h>
 #include <assert.h>
@@ -17,6 +18,8 @@
  * with _ are not really required because they're internals of ns-eel2, but as they can be used in
  * Milkdrop, we also allow expressions to call them directly.
  */
+PRJM_EVAL_THREAD_LOCAL int64_t prjm_eval_work_remaining = PRJM_EVAL_WORK_BUDGET;
+
 static prjm_eval_function_def_t intrinsic_function_table[] = {
     /* Special intrinsic functions. Cannot be used via expression syntax. */
     { "/*const*/", prjm_eval_func_const,            0, true,  false },
@@ -272,6 +275,9 @@ prjm_eval_function_decl(execute_loop)
     {
         loop_count_int = MAX_LOOP_COUNT;
     }
+    /* The iterations count against the execution's work budget (WorkBudget.h): nested loops and
+     * loops around memset()/memcpy() cannot multiply into a stall. */
+    loop_count_int = prjm_eval_work_take(loop_count_int);
 
     for (PRJM_EVAL_I i = 0; i < loop_count_int; i++)
     {
@@ -293,7 +299,7 @@ prjm_eval_function_decl(execute_while)
     do
     {
         invoke_arg(0, &value_ptr);
-    } while (fabs(*value_ptr) > COMPARE_CLOSEFACTOR && --loop_count_int);
+    } while (fabs(*value_ptr) > COMPARE_CLOSEFACTOR && --loop_count_int && prjm_eval_work_take(1));
 
     assign_ret_ref(value_ptr);
 }
